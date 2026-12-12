@@ -1,0 +1,12 @@
+{
+  "name": "dear-my-future-desktop",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node --check server.js && node --check web_store.js && node --check ui/web_bridge.js && node --check ui/app.js && node --check ui/model.js && node --check ui/crystal.js && node --check ui/cantry_panel.js",
+    "lint": "node --check server.js && node --check web_store.js && node --check ui/web_bridge.js && node --check ui/app.js && node --check ui/model.js && node --check ui/crystal.js && node --check ui/cantry_panel.js",
+    "test:model": "node --test tests/model.test.mjs"
+  }
+}

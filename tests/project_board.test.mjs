@@ -1,0 +1,16 @@
+import test from 'node:test';import assert from 'node:assert/strict';import '../ui/model.js';
+const M=globalThis.FutureModel;
+test('board projects every legacy status once without changing data or inferring test readiness',()=>{
+ const projects=['planning','active','review','paused','completed','tracking','developing','unknown-legacy'].map((status,i)=>({id:'p'+i,status,tasks:[]})),before=structuredClone(projects);assert.equal(typeof M.projectBoard,'function');const b=M.projectBoard(projects);assert.deepEqual(b.active.map(p=>p.id),['p1','p6']);assert.deepEqual(b.testing,[]);assert.deepEqual(b.waiting.map(p=>p.id),['p2','p5']);assert.deepEqual(b.other.map(p=>p.id),['p0','p3','p4','p7']);assert.equal(new Set(Object.values(b).flat().map(p=>p.id)).size,8);assert.deepEqual(projects,before);
+});
+test('next work uses milestone then first pending task then honest empty guidance',()=>{
+ assert.equal(typeof M.nextProjectWork,'function');assert.equal(M.nextProjectWork({milestone:'ลองต้นแบบ',tasks:[{title:'old',done:false}]}),'ลองต้นแบบ');assert.equal(M.nextProjectWork({milestone:'',tasks:[{title:'done',done:true},{title:'ถัดไป',done:false}]}),'ถัดไป');assert.equal(M.nextProjectWork({tasks:[]}),'ยังไม่ได้กำหนดงานถัดไป');
+});
+test('project links reuse URL fields and environment without accepting executable links',()=>{
+ assert.equal(typeof M.projectLinks,'function');const p={tracking:{environment:'https://example.com/test'},fields:[{type:'url',label:'ทดสอบ',value:'https://example.com/test'},{type:'url',label:'คู่มือ',value:'https://example.com/docs'},{type:'url',label:'bad',value:'javascript:alert(1)'},{type:'url',label:'bad',value:'https://name:secret@example.com/'}]};assert.deepEqual(M.projectLinks(p).map(v=>v.url),['https://example.com/test','https://example.com/docs']);
+});
+
+test('unexpected status names cannot escape the Other column',()=>{for(const status of ['constructor','__proto__','toString',null])assert.equal(M.projectBoard([{id:'legacy',status}]).other[0].id,'legacy');});
+test('board renderer retains unknown statuses, literal text and clear open actions',async()=>{
+ const {readFileSync}=await import('node:fs');const {default:vm}=await import('node:vm');const source=readFileSync(new URL('../ui/app.js',import.meta.url),'utf8');const badge=source.slice(source.indexOf('function badge('),source.indexOf('function route('));const renderer=source.slice(source.indexOf('function projectBoardView('),source.indexOf('function projectLinksPanel('));const projects=[{id:'old',title:'<img src=x>',status:'constructor',icon:'sparkles',tasks:[]}];const escape=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');const c=vm.createContext({projectBoard:M.projectBoard,nextProjectWork:M.nextProjectWork,page:'portfolio',statuses:{active:'กำลังทำ'},canonicalStatus:v=>v,esc:escape,icon:()=>'',button:()=>'',projectUpdateAge:M.projectUpdateAge,date:v=>String(v||'—')});vm.runInContext(badge+renderer+';globalThis.html=projectBoardView('+JSON.stringify(projects)+');',c);assert.ok(c.html.includes('data-board-column="other"'));assert.ok(c.html.includes('&lt;img src=x&gt;'));assert.ok(c.html.includes('เปิดรายละเอียดโปรเจกต์:'));assert.ok(!c.html.includes('function Object'));
+});
