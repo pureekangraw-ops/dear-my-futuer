@@ -157,6 +157,18 @@ export function validateDocument(data) {
     requireRule(VALID_ICONS.has(p.icon));
     requireRule(VALID_STATUSES.has(p.status));
     requireRule(VALID_CATEGORIES.has(p.category ?? 'general'));
+    if (p.projectType !== undefined && p.projectType !== null) {
+      validateText(p.projectType, 60);
+    }
+    if ('pinnedToday' in p && p.pinnedToday !== undefined) {
+      requireRule(typeof p.pinnedToday === 'boolean', 'ค่าปักหมุดโฟกัสวันนี้ไม่ถูกต้อง');
+    }
+    if (p.blocker !== undefined && p.blocker !== null) {
+      validateText(p.blocker, 300);
+    }
+    if (p.handoffOwner !== undefined && p.handoffOwner !== null && p.handoffOwner !== '') {
+      requireRule(['founder', 'ai', 'both'].includes(p.handoffOwner), 'ผู้ถือไม้ผลัดไม่ถูกต้อง');
+    }
     const tracking = p.tracking ?? {};
     requireRule(isPlainObject(tracking));
     for (const [k, v] of Object.entries(tracking)) {
@@ -210,6 +222,36 @@ export function validateDocument(data) {
       requireRule(typeof (item.passed ?? false) === 'boolean');
       validateText(item.evidence ?? '', 1000);
       validateText(item.note ?? '', 1000);
+    }
+
+    for (const rel of validateItems(p.releases ?? [], 100)) {
+      validateText(rel.version, 60);
+      requireRule(Boolean(rel.version.trim()), 'กรุณาใส่เลขเวอร์ชัน');
+      if ('releasedAt' in rel && rel.releasedAt !== undefined && rel.releasedAt !== '') {
+        validateText(rel.releasedAt, 10);
+        requireRule(DATE_RE.test(rel.releasedAt) && !Number.isNaN(Date.parse(`${rel.releasedAt}T00:00:00Z`)), 'วันที่ออกเวอร์ชันไม่ถูกต้อง');
+      }
+      validateText(rel.addedFeatures ?? '', 4000);
+      validateText(rel.note ?? '', 2000);
+    }
+
+    for (const bug of validateItems(p.bugs ?? [], 200)) {
+      validateText(bug.title, 250);
+      requireRule(Boolean(bug.title.trim()), 'กรุณาใส่รายละเอียดบั๊ก');
+      requireRule(['high', 'medium', 'low'].includes(bug.severity ?? 'medium'));
+      requireRule(['open', 'fixing', 'fixed'].includes(bug.status ?? 'open'));
+      validateText(bug.foundVersion ?? '', 60);
+      validateText(bug.fixNote ?? '', 2000);
+      if ('updatedAt' in bug && bug.updatedAt !== undefined) validateText(bug.updatedAt, 60);
+    }
+
+    for (const fb of validateItems(p.feedbacks ?? [], 200)) {
+      validateText(fb.message, 2000);
+      requireRule(Boolean(fb.message.trim()), 'กรุณาใส่ข้อความฟีดแบ็ก');
+      validateText(fb.source ?? '', 120);
+      requireRule(['new', 'planned', 'done'].includes(fb.status ?? 'new'));
+      validateText(fb.note ?? '', 2000);
+      if ('createdAt' in fb && fb.createdAt !== undefined) validateText(fb.createdAt, 60);
     }
 
     for (const task of validateItems(p.tasks, 500)) {
@@ -578,6 +620,9 @@ export class WebStore {
       note: 'บันทึก',
       fields: 'ข้อมูลเพิ่มเติม',
       moonAt: 'รายงาน',
+      pinnedToday: 'โฟกัสวันนี้',
+      blocker: 'จุดติดขัด / สิ่งที่รอ',
+      handoffOwner: 'ผู้ถือไม้ผลัด',
     };
     const names = {
       planning: 'วางแผน',
